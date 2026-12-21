@@ -170,4 +170,37 @@ void main() {
     await subscription.cancel();
     DeviceSnapshots.instance.current = DeviceSnapshot.unknown;
   });
+
+  test('a snapshot written to json reads back the same, and unknown values stay unknown', () {
+    // Arrange
+    const snapshot = DeviceSnapshot(
+      reachability: SnapshotReachability.captive,
+      network: SnapshotNetwork.cellular,
+      isMetered: true,
+      batteryLevel: 12,
+      battery: SnapshotBattery.unplugged,
+      isPowerSaving: true,
+      isForeground: false,
+      thermal: SnapshotThermal.serious,
+      memoryPressure: SnapshotMemoryPressure.warning,
+      availableMemoryBytes: 1024,
+      freeStorageBytes: 2048,
+      locale: 'fr_FR',
+      timeZone: 'Europe/Paris',
+      osName: 'Android',
+      osVersion: '16',
+      deviceModel: 'Pixel 9',
+      appVersion: '2.4.0',
+      buildNumber: '118',
+    );
+
+    // Act
+    final read = DeviceSnapshot.fromJson(snapshot.toJson());
+    final broken = DeviceSnapshot.fromJson(const {'reachability': 'lost', 'batteryLevel': 'full', 'locale': 3});
+
+    // Assert
+    expect(read, snapshot);
+    expect(broken, DeviceSnapshot.unknown);
+    expect(DeviceSnapshot.unknown.toJson(), isEmpty);
+  });
 }

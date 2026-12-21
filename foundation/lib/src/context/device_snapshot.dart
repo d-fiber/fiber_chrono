@@ -124,12 +124,66 @@ final class DeviceSnapshot with Parity {
     this.buildNumber,
   });
 
+  /// The device [json] describes, as [toJson] wrote it: a key left out,
+  /// of the wrong type or of an unknown name is unknown.
+  ///
+  /// ```dart
+  /// final snapshot = DeviceSnapshot.fromJson(jsonDecode(line) as Map<String, Object?>);
+  /// ```
+  factory DeviceSnapshot.fromJson(Map<String, Object?> json) => DeviceSnapshot(
+    reachability: _enumOf(SnapshotReachability.values, json['reachability']),
+    network: _enumOf(SnapshotNetwork.values, json['network']),
+    isMetered: _of<bool>(json['isMetered']),
+    batteryLevel: _of<int>(json['batteryLevel']),
+    battery: _enumOf(SnapshotBattery.values, json['battery']),
+    isPowerSaving: _of<bool>(json['isPowerSaving']),
+    isForeground: _of<bool>(json['isForeground']),
+    thermal: _enumOf(SnapshotThermal.values, json['thermal']),
+    memoryPressure: _enumOf(SnapshotMemoryPressure.values, json['memoryPressure']),
+    availableMemoryBytes: _of<int>(json['availableMemoryBytes']),
+    freeStorageBytes: _of<int>(json['freeStorageBytes']),
+    locale: _of<String>(json['locale']),
+    timeZone: _of<String>(json['timeZone']),
+    osName: _of<String>(json['osName']),
+    osVersion: _of<String>(json['osVersion']),
+    deviceModel: _of<String>(json['deviceModel']),
+    appVersion: _of<String>(json['appVersion']),
+    buildNumber: _of<String>(json['buildNumber']),
+  );
+
   /// A device of which nothing is known.
   static const DeviceSnapshot unknown = DeviceSnapshot();
 
   /// Whether the internet did not answer: offline, or behind a captive
   /// network.
   bool get isOffline => reachability == SnapshotReachability.offline || reachability == SnapshotReachability.captive;
+
+  /// The values known, by name, the enums by their name: what the native
+  /// side keeps to write with a crash, read back by [DeviceSnapshot.fromJson].
+  Map<String, Object> toJson() => {
+    'reachability': ?reachability?.name,
+    'network': ?network?.name,
+    'isMetered': ?isMetered,
+    'batteryLevel': ?batteryLevel,
+    'battery': ?battery?.name,
+    'isPowerSaving': ?isPowerSaving,
+    'isForeground': ?isForeground,
+    'thermal': ?thermal?.name,
+    'memoryPressure': ?memoryPressure?.name,
+    'availableMemoryBytes': ?availableMemoryBytes,
+    'freeStorageBytes': ?freeStorageBytes,
+    'locale': ?locale,
+    'timeZone': ?timeZone,
+    'osName': ?osName,
+    'osVersion': ?osVersion,
+    'deviceModel': ?deviceModel,
+    'appVersion': ?appVersion,
+    'buildNumber': ?buildNumber,
+  };
+
+  static T? _of<T>(Object? value) => value is T ? value : null;
+
+  static T? _enumOf<T extends Enum>(List<T> values, Object? name) => values.asNameMap()[name];
 
   @override
   void props(ParityProps props) => props
