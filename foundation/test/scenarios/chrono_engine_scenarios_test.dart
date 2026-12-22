@@ -33,6 +33,7 @@ import 'package:fiber_chrono/gen/database/tables.g.dart';
 import 'package:fiber_database/testing.dart';
 import 'package:fiber_log/fiber_log.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/common.dart';
 
 const ChronoMember _load = ChronoMember(service: 'CartService', method: 'load');
 const ChronoMember _count = ChronoMember(service: 'CartService', method: 'count');
@@ -44,6 +45,25 @@ Future<void> _startAt(DateTime now, {ChronoOptions options = const ChronoOptions
   Clock.fixed(now),
   () => ChronoEngine.instance.start(options: options, database: inMemoryDatabase(), keys: MemoryKeyStore()),
 );
+
+final MemoryKeyStore _keys = MemoryKeyStore();
+
+/// Keeps a call timed at the first launch in [database], then stops the
+/// engine as the app closes.
+Future<void> _keepOldCall(CommonDatabase database) async {
+  final held = await ChronoTables.open(database: database, keys: _keys);
+  addTearDown(held.close);
+  await withClock(Clock.fixed(_start), () => ChronoEngine.instance.start(database: database, keys: _keys));
+  _record(_load);
+  await ChronoEngine.instance.stop();
+}
+
+/// Starts the engine at [now] on [database], with [options].
+Future<void> _launchAt(
+  DateTime now, {
+  required CommonDatabase database,
+  ChronoOptions options = const ChronoOptions(),
+}) => withClock(Clock.fixed(now), () => ChronoEngine.instance.start(options: options, database: database, keys: _keys));
 
 void _record(ChronoMember member, {bool isFailed = false}) {
   if (isFailed) {
@@ -262,6 +282,62 @@ void main() {
 
     // Assert
     expect(CallSelection(const CallQuery()).count.value, 0);
+  });
+
+  test('a call older than 30 days is deleted at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCall(database);
+
+    // Act
+    await _launchAt(_start.add(const Duration(days: 31)), database: database);
+
+    // Assert
+    expect(CallSelection(const CallQuery()).count.value, 0);
+  });
+
+  test('a call of the last 30 days is kept at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCall(database);
+
+    // Act
+    await _launchAt(_start.add(const Duration(days: 29)), database: database);
+
+    // Assert
+    expect(CallSelection(const CallQuery()).count.value, 1);
+  });
+
+  test('a keepFor of 7 days deletes a call of 8 days ago at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCall(database);
+
+    // Act
+    await _launchAt(
+      _start.add(const Duration(days: 8)),
+      database: database,
+      options: const ChronoOptions(keepFor: Duration(days: 7)),
+    );
+
+    // Assert
+    expect(CallSelection(const CallQuery()).count.value, 0);
+  });
+
+  test('a keepFor of 7 days keeps a call of 6 days ago at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCall(database);
+
+    // Act
+    await _launchAt(
+      _start.add(const Duration(days: 6)),
+      database: database,
+      options: const ChronoOptions(keepFor: Duration(days: 7)),
+    );
+
+    // Assert
+    expect(CallSelection(const CallQuery()).count.value, 1);
   });
 
   test('only the newest maxCalls are kept', () async {
