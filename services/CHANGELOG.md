@@ -1,3 +1,18 @@
+## 2.0.0
+
+### Breaking changes
+
+* The classes re-exported from `fiber_chrono` 2.0.1, `ChronoOptions`, `DeviceSnapshot`, `ServiceCallId`, `CallTree`, `MethodTiming`, `ServiceCall` and `CallQuery`, take the equality of `fiber_parity` 2.0.0, which differs from 1.x in three edge cases:
+  * a map keyed by NaN compares its values;
+  * a set or a map with an equality of its own, such as `Map.identity()`, is compared by its contents;
+  * an `int` equals a `double` only when the `double` holds exactly that `int`.
+
+  The fields of these classes are typed, so only a collection built by the caller with an equality of its own can compare differently.
+
+### Dependencies
+
+* Requires `fiber_chrono` 2.0.1, `fiber_database` 2.0.1 and `sqlite3` 3.9.4 or later, their latest versions. The API of this package itself is unchanged.
+
 ## 1.0.0
 
 * Adds `Chrono`, the timings of the service calls: `all`, `latest`, `between`, `after`, `before`, `ofService`, `ofMethod`, `slowest`, `failures`, `offline`, `where`, `byId`, `tree`, each read with its `count`, `timings` and `delete`.
