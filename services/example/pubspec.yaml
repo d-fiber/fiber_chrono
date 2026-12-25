@@ -2,14 +2,15 @@ name: fiber_services_chrono_example
 description: A small screen built on fiber_services_chrono.
 publish_to: none
 
+resolution: workspace
+
 environment:
   sdk: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"
 
 dependencies:
-  fiber_database: ^1.2.1
-  fiber_services_chrono:
-    path: ..
+  fiber_database: ^2.0.1
+  fiber_services_chrono: ^2.0.0
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
