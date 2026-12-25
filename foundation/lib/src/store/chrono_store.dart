@@ -156,7 +156,14 @@ final class ChronoStore {
   /// Deletes the calls that started before [before], then the oldest ones
   /// past the newest [max], and answers how many it deleted.
   int trim({required DateTime before, required int max}) {
-    var deleted = _tables.calls.where((o) => o.startedAt.lt(before.toUtc())).delete().orThrow();
+    final deleted = _tables.calls.where((o) => o.startedAt.lt(before.toUtc())).delete().orThrow();
+    if (deleted > 0) feed.changed();
+    return deleted + cap(max);
+  }
+
+  /// Deletes the oldest calls past the newest [max], and answers how many
+  /// it deleted.
+  int cap(int max) {
     final last = _tables.calls.all
         .order(column: (o) => o.id, isDescending: true)
         .offset(max)
@@ -164,9 +171,8 @@ final class ChronoStore {
         .select((o) => o.id)
         .get()
         .firstOrNull;
-    if (last != null) {
-      deleted += _tables.calls.where((o) => o.id.lte(last)).delete().orThrow();
-    }
+    if (last == null) return 0;
+    final deleted = _tables.calls.where((o) => o.id.lte(last)).delete().orThrow();
     if (deleted > 0) feed.changed();
     return deleted;
   }

@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:fiber_chrono/fiber_chrono.dart';
 import 'package:fiber_chrono/gen/database/tables.g.dart';
@@ -581,5 +583,124 @@ void main() {
 
     // Assert
     expect(CallSelection(const CallQuery()).count.value, 1);
+  });
+
+  test('a call still running across a stop and a start leaves the timings on', () async {
+    // Arrange
+    await _startAt(_start);
+    final pending = Completer<void>();
+    final running = ChronoRecorder.instance.future<void>(member: _charge, call: () => pending.future);
+    await ChronoEngine.instance.stop();
+    await _startAt(_start);
+    _record(_load);
+
+    // Act
+    pending.complete();
+    await running;
+    ChronoEngine.instance.flush();
+
+    // Assert
+    expect(ChronoEngine.instance.isRecording.value, isTrue);
+    expect([for (final call in CallSelection(const CallQuery()).value) call.method], ['load']);
+  });
+
+  test('a start asked while another one opens the table waits for it', () async {
+    // Arrange
+    final first = _startAt(_start);
+    final second = _startAt(_start);
+
+    // Act
+    await Future.wait([first, second]);
+    _record(_load);
+    ChronoEngine.instance.flush();
+
+    // Assert
+    expect(ChronoEngine.instance.isRecording.value, isTrue);
+    expect(CallSelection(const CallQuery()).count.value, 1);
+  });
+
+  test('a stop asked while the start opens the table leaves the timings stopped', () async {
+    // Arrange
+    final starting = _startAt(_start);
+
+    // Act
+    await ChronoEngine.instance.stop();
+    await starting;
+
+    // Assert
+    expect(ChronoEngine.instance.isRecording.value, isFalse);
+    expect(() => CallSelection(const CallQuery()).value, throwsA(isA<ChronoException>()));
+  });
+
+  test('the calls kept never pass maxCalls, even between two deletions of the old calls', () async {
+    // Arrange
+    await _startAt(_start, options: const ChronoOptions(maxCalls: 10));
+    for (var index = 0; index < 50; index++) {
+      _record(_load);
+    }
+
+    // Act
+    ChronoEngine.instance.flush();
+
+    // Assert
+    expect(CallSelection(const CallQuery()).count.value, 10);
+  });
+
+  test('a query in local time across a spring-forward gap reads the calls of that hour', () async {
+    // Arrange
+    await _startAt(_start);
+    _record(_load);
+    ChronoEngine.instance.flush();
+    final from = _start.subtract(const Duration(hours: 1)).toLocal();
+    final to = _start.add(const Duration(hours: 1)).toLocal();
+
+    // Act
+    final calls = CallSelection(CallQuery(from: from, to: to)).value;
+
+    // Assert
+    expect(calls, hasLength(1));
+  });
+
+  test('a query from year 1 to year 9999 reads the calls, and one after 2038 reads none', () async {
+    // Arrange
+    await _startAt(_start);
+    _record(_load);
+    ChronoEngine.instance.flush();
+
+    // Act
+    final all = CallSelection(CallQuery(from: DateTime.utc(1), to: DateTime.utc(9999, 12, 31, 23, 59, 59))).value;
+    final none = CallSelection(CallQuery(from: DateTime.utc(2038, 1, 19, 3, 14, 8))).value;
+
+    // Assert
+    expect(all, hasLength(1));
+    expect(none, isEmpty);
+  });
+
+  test('a name holding a NUL, a tab or a new line reads back as it was written', () async {
+    // Arrange
+    await _startAt(_start);
+    const odd = ChronoMember(service: 'Odd\u0000Service', method: 'tab\tnew\nline');
+    _record(odd);
+
+    // Act
+    ChronoEngine.instance.flush();
+    final call = CallSelection(const CallQuery()).value.single;
+
+    // Assert
+    expect(call.service, 'Odd\u0000Service');
+    expect(call.method, 'tab\tnew\nline');
+  });
+
+  test('a limit of 0 reads no call', () async {
+    // Arrange
+    await _startAt(_start);
+    _record(_load);
+    ChronoEngine.instance.flush();
+
+    // Act
+    final calls = CallSelection(const CallQuery(limit: 0)).value;
+
+    // Assert
+    expect(calls, isEmpty);
   });
 }

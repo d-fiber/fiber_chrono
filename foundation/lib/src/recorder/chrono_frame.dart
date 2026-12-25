@@ -32,6 +32,9 @@ import 'package:fiber_chrono/src/recorder/call_origin.dart';
 
 /// A call being timed, the parent of the calls it makes while it runs.
 final class ChronoFrame {
+  /// The run the call started in.
+  final int run;
+
   /// The number of the call in its run.
   final int sequence;
 
@@ -55,6 +58,7 @@ final class ChronoFrame {
 
   /// The call [sequence], made from [parent], in the tree of [root].
   ChronoFrame({
+    required this.run,
     required this.sequence,
     required this.parent,
     required this.root,

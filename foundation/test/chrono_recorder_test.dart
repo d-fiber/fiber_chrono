@@ -243,6 +243,39 @@ void main() {
     // Assert
     expect([for (final PendingCall call in _recorder.pending.take()) call.context], [same(offline), same(online)]);
   });
+
+  test('a call still running across a new start is not kept, so no duration goes negative', () async {
+    // Arrange
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final pending = Completer<void>();
+    final running = _recorder.future<void>(member: _charge, call: () => pending.future);
+    _recorder
+      ..stop()
+      ..start(now: DateTime.utc(2026, 12, 21), capacity: 100);
+
+    // Act
+    pending.complete();
+    await running;
+    _recorder.sync(member: _count, call: () => 0);
+
+    // Assert
+    final calls = _recorder.pending.take();
+    expect([for (final call in calls) call.member], [_count]);
+    expect(calls.single.durationMicros, greaterThanOrEqualTo(0));
+  });
+
+  test('a new start at the same instant still opens a new run', () {
+    // Arrange
+    final first = _recorder.run;
+
+    // Act
+    _recorder
+      ..stop()
+      ..start(now: DateTime.utc(2026, 12, 21), capacity: 100);
+
+    // Assert
+    expect(_recorder.run, greaterThan(first));
+  });
 }
 
 final class _Refused implements Exception {
