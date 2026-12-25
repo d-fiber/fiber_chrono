@@ -1,3 +1,7 @@
+## 2.0.1
+
+* Requires `fiber_chrono` 2.0.2 or later, its latest version: the slow-call warnings come back after a clock set back, and `timings()` no longer merges two members when a name holds a NUL character. The API is unchanged.
+
 ## 2.0.0
 
 ### Breaking changes

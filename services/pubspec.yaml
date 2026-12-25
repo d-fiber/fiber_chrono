@@ -1,6 +1,6 @@
 name: fiber_services_chrono
 description: "Automatic timing of the service calls of a Flutter app, read and deleted by time, member, outcome and device context, kept on the device 30 days at most."
-version: 2.0.0
+version: 2.0.1
 repository: https://github.com/d-fiber/fiber_chrono
 issue_tracker: https://github.com/d-fiber/fiber_chrono/issues
 
@@ -11,7 +11,7 @@ environment:
   flutter: ">=3.47.0"
 
 dependencies:
-  fiber_chrono: ^2.0.1
+  fiber_chrono: ^2.0.2
   fiber_database: ^2.0.1
   flutter:
     sdk: flutter
