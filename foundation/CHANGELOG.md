@@ -1,3 +1,8 @@
+## 1.0.2
+
+* Requires `fiber_database` 2.0.0 and `fiber_log` 3.3.3 or later, their latest versions: key rotations run one after the other, imports refuse values the tables cannot read back, and text matches handle lone surrogates and the NUL character. The timings and their API are unchanged.
+* Requires `fiber_observable` 3.0.3 and `sqlite3` 3.9.4 or later, their latest versions.
+
 ## 1.0.1
 
 * Fixes a call still running across `ChronoEngine.stop` and `ChronoEngine.start`: it is no longer written into the new run, where it broke the unique key of the run and stopped the timings for the rest of the launch, or got a negative duration. A new run always gets a new number, even when started at the same instant.
