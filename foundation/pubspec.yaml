@@ -1,6 +1,6 @@
 name: fiber_chrono
 description: "The table, records, device context and hot path of the timings of the service calls of a Flutter app, kept encrypted on the device."
-version: 2.0.0
+version: 2.0.1
 repository: https://github.com/d-fiber/fiber_chrono
 issue_tracker: https://github.com/d-fiber/fiber_chrono/issues
 
@@ -13,8 +13,8 @@ environment:
 dependencies:
   clock: ^1.1.3
   collection: ^1.19.1
-  fiber_database: ^2.0.0
-  fiber_log: ^3.4.0
+  fiber_database: ^2.0.1
+  fiber_log: ^4.0.0
   fiber_observable: ^3.0.4
   fiber_parity: ^2.0.0
   flutter:
