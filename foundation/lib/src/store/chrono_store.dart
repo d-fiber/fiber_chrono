@@ -96,21 +96,19 @@ final class ChronoStore {
         .where((o) => callFilter(query)(o)..errorType.isNotNull())
         .select2(first: (o) => o.service, second: (o) => o.method)
         .get();
-    final durations = <String, List<Duration>>{};
-    final names = <String, List<String>>{};
+    final durations = <String, Map<String, List<Duration>>>{};
     for (final row in rows) {
-      final key = '${row.first}\u0000${row.second}';
-      (durations[key] ??= []).add(row.third);
-      names[key] ??= [row.first, row.second];
+      ((durations[row.first] ??= {})[row.second] ??= []).add(row.third);
     }
-    final failures = <String, int>{};
+    final failures = <String, Map<String, int>>{};
     for (final row in failed) {
-      final key = '${row.first}\u0000${row.second}';
-      failures[key] = (failures[key] ?? 0) + 1;
+      final methods = failures[row.first] ??= {};
+      methods[row.second] = (methods[row.second] ?? 0) + 1;
     }
     final timings = [
-      for (final MapEntry(:key, :value) in durations.entries)
-        _timingOf(service: names[key]![0], method: names[key]![1], durations: value, failures: failures[key] ?? 0),
+      for (final MapEntry(key: service, value: methods) in durations.entries)
+        for (final MapEntry(key: method, value: values) in methods.entries)
+          _timingOf(service: service, method: method, durations: values, failures: failures[service]?[method] ?? 0),
     ]..sort((a, b) => b.p95.compareTo(a.p95));
     return timings;
   }
