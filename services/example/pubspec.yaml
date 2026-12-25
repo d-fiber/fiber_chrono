@@ -10,7 +10,7 @@ environment:
 
 dependencies:
   fiber_database: ^2.0.1
-  fiber_services_chrono: ^2.0.0
+  fiber_services_chrono: ^2.0.1
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
