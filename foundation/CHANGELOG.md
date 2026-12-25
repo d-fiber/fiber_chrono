@@ -1,3 +1,8 @@
+## 2.0.2
+
+* Fixes the slow-call warnings after a clock set back: they are no longer muted until the clock catches up, and still come at most once per member and minute.
+* Fixes `timings()` for a service or a method whose name holds a NUL character: two members such as `A\u0000B.C` and `A.B\u0000C` each get their own timing instead of one merged.
+
 ## 2.0.1
 
 * Requires `fiber_log` 4.0.0 and `fiber_database` 2.0.1 or later, their latest versions. The timings and their API are unchanged.

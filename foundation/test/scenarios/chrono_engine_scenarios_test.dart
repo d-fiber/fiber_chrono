@@ -703,4 +703,39 @@ void main() {
     // Assert
     expect(calls, isEmpty);
   });
+
+  test('a clock set back an hour does not mute the slow call warnings for an hour', () async {
+    // Arrange
+    await _startAt(_start, options: const ChronoOptions(slowSync: Duration.zero));
+    final before = Logan.recentEntries.value.length;
+    _record(_load);
+    withClock(Clock.fixed(_start), ChronoEngine.instance.flush);
+
+    // Act
+    withClock(Clock.fixed(_start.subtract(const Duration(minutes: 58))), () {
+      _record(_load);
+      ChronoEngine.instance.flush();
+    });
+
+    // Assert
+    final warnings = Logan.recentEntries.value.skip(before).where((entry) => entry.tag == ChronoEngine.logTag);
+    expect(warnings, hasLength(2));
+  });
+
+  test('a service holding NUL does not merge its timings with another service', () async {
+    // Arrange
+    await _startAt(_start);
+    _record(const ChronoMember(service: 'A\u0000B', method: 'C'));
+    _record(const ChronoMember(service: 'A', method: 'B\u0000C'));
+
+    // Act
+    ChronoEngine.instance.flush();
+    final timings = CallSelection(const CallQuery()).timings.value;
+
+    // Assert
+    expect(timings.map((timing) => '${timing.service}|${timing.method}|${timing.calls}'), {
+      'A\u0000B|C|1',
+      'A|B\u0000C|1',
+    });
+  });
 }

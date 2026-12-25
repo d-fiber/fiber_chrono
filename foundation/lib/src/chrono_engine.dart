@@ -200,12 +200,16 @@ final class ChronoEngine {
     calls.forEach(_warnIfSlow);
   }
 
+  /// Whether [elapsed] since the last warning of a member is less than a
+  /// minute; a clock set back gives a negative one, which does not count.
+  static bool _isWithinAMinute(Duration elapsed) => !elapsed.isNegative && elapsed < const Duration(minutes: 1);
+
   void _warnIfSlow(PendingCall call) {
     final threshold = call.isAsync ? _options.slowAsync : _options.slowSync;
     if (call.durationMicros < threshold.inMicroseconds) return;
     final now = clock.now();
     final last = _lastWarnings[call.member];
-    if (last != null && now.difference(last) < const Duration(minutes: 1)) return;
+    if (last != null && _isWithinAMinute(now.difference(last))) return;
     _lastWarnings[call.member] = now;
     Logan.warning(
       message: 'Slow call ${call.member.service}.${call.member.method}.',
