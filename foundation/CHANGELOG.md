@@ -1,3 +1,10 @@
+## 1.0.1
+
+* Fixes a call still running across `ChronoEngine.stop` and `ChronoEngine.start`: it is no longer written into the new run, where it broke the unique key of the run and stopped the timings for the rest of the launch, or got a negative duration. A new run always gets a new number, even when started at the same instant.
+* Fixes two `ChronoEngine.start` at once: the second waits for the first instead of opening a second table and a second timer that were never closed.
+* Fixes `ChronoEngine.stop` asked while the start opens the table: the table is closed again and no call is timed.
+* Fixes `ChronoOptions.maxCalls`: the oldest calls past it are deleted at each write, not only every 60 writes.
+
 ## 1.0.0
 
 * Adds `ChronoRecorder`, the hot path that times each call in memory with the call it was made from, `ChronoMember`, `CallOrigin` and `FailedCall`, which tags an error with the call it went out of.

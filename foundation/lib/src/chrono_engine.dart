@@ -78,6 +78,8 @@ final class ChronoEngine {
   ChronoOptions _options = const ChronoOptions();
   Timer? _timer;
   int _flushes = 0;
+  Future<void>? _starting;
+  int _generation = 0;
 
   /// Whether calls are timed now, and as it changes.
   Observable<bool> get isRecording => _isRecording.observable();
@@ -88,7 +90,9 @@ final class ChronoEngine {
   /// A `keepFor` longer than 30 days keeps the calls 30 days and writes a
   /// warning to the logs. [database] and [keys] replace the database file
   /// and the key store of the system, for a test. Calling it while started
-  /// does nothing.
+  /// does nothing, and calling it while a start is opening the table waits
+  /// for that start. A [stop] asked while the table opens wins: the table
+  /// is closed again and no call is timed.
   ///
   /// Throws a [ChronoException] of code [ChronoErrorCode.invalidOptions]
   /// for a `keepFor` that is not positive or a `maxCalls` below 1, and the
@@ -99,14 +103,35 @@ final class ChronoEngine {
     DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
   }) async {
     _check(options);
+    final starting = _starting;
+    if (starting != null) return starting;
     if (chronoSlot.store != null || !options.isEnabled) return;
+    final opening = _open(options: options, database: database, keys: keys);
+    _starting = opening;
+    try {
+      await opening;
+    } finally {
+      _starting = null;
+    }
+  }
+
+  Future<void> _open({
+    required ChronoOptions options,
+    required CommonDatabase? database,
+    required DatabaseKeyStore keys,
+  }) async {
     if (options.keepFor > ChronoOptions.maxKeepFor) {
       Logan.warning(
         message: 'The timings are kept 30 days at most: keepFor of ${options.keepFor.inDays} days was shortened.',
         tag: logTag,
       );
     }
+    final generation = _generation;
     final store = ChronoStore(await ChronoTables.open(database: database, keys: keys));
+    if (generation != _generation) {
+      await _close(store);
+      return;
+    }
     _options = options;
     chronoSlot.store = store;
     _trim(store);
@@ -129,6 +154,7 @@ final class ChronoEngine {
   /// Writes the calls still in memory, stops timing calls and closes the
   /// table. Does nothing while stopped, and never throws.
   Future<void> stop() async {
+    _generation++;
     final store = chronoSlot.store;
     _timer?.cancel();
     _timer = null;
@@ -139,6 +165,10 @@ final class ChronoEngine {
     _write(store: store, calls: calls);
     _lastWarnings.clear();
     _flushes = 0;
+    await _close(store);
+  }
+
+  static Future<void> _close(ChronoStore store) async {
     try {
       await store.close();
     } on Object catch (failure, stackTrace) {
@@ -148,7 +178,9 @@ final class ChronoEngine {
 
   void _write({required ChronoStore store, required List<PendingCall> calls}) {
     try {
-      store.insert(calls);
+      store
+        ..insert(calls)
+        ..cap(_options.maxCalls);
     } on Object catch (failure, stackTrace) {
       _print(
         message: 'The timings could not be written; they stop for this launch.',

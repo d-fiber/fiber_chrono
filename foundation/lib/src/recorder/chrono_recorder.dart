@@ -57,7 +57,7 @@ final class ChronoRecorder {
   bool isRecording = false;
 
   /// The run calls are timed in: when [start] was called, in microseconds
-  /// since the epoch.
+  /// since the epoch, always after the run before it in this launch.
   int run = 0;
 
   /// The calls timed and not yet written.
@@ -67,7 +67,7 @@ final class ChronoRecorder {
   /// most [capacity] calls until they are written.
   void start({required DateTime now, required int capacity}) {
     _startMicros = now.microsecondsSinceEpoch;
-    run = _startMicros;
+    run = _startMicros > run ? _startMicros : run + 1;
     _sequence = 0;
     _current = null;
     _pending = PendingCalls(capacity);
@@ -78,6 +78,9 @@ final class ChronoRecorder {
   }
 
   /// Stops timing calls, and answers those not written yet.
+  ///
+  /// A call still running is not kept when it ends, even once a later
+  /// [start] began a new run.
   List<PendingCall> stop() {
     isRecording = false;
     _clock.stop();
@@ -157,8 +160,9 @@ final class ChronoRecorder {
   ChronoFrame _open({required CallOrigin? origin, required String? job}) {
     final sequence = ++_sequence;
     final parent = origin == null ? currentFrame : null;
-    if (parent == null) {
+    if (parent == null || parent.run != run) {
       return ChronoFrame(
+        run: run,
         sequence: sequence,
         parent: null,
         root: sequence,
@@ -168,6 +172,7 @@ final class ChronoRecorder {
       );
     }
     return ChronoFrame(
+      run: run,
       sequence: sequence,
       parent: parent.sequence,
       root: parent.root,
@@ -185,7 +190,7 @@ final class ChronoRecorder {
     required bool isAsync,
   }) {
     frame.isDone = true;
-    if (!isRecording) return;
+    if (!isRecording || frame.run != run) return;
     if (error != null) {
       FailedCall.tag(
         error: error,
