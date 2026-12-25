@@ -1,7 +1,3 @@
-## 1.0.1
-
-* Requires `fiber_database` 2.0.0, `fiber_chrono` 1.0.1 and `sqlite3` 3.9.4 or later, their latest versions. The API is unchanged.
-
 ## 1.0.0
 
 * Adds `Chrono`, the timings of the service calls: `all`, `latest`, `between`, `after`, `before`, `ofService`, `ofMethod`, `slowest`, `failures`, `offline`, `where`, `byId`, `tree`, each read with its `count`, `timings` and `delete`.

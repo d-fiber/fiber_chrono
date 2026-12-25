@@ -1,21 +1,19 @@
 name: fiber_app_chrono
 description: "The app side of the automatic timing of a Flutter app: measures written by fiber_app, which can neither read nor delete them."
-version: 1.0.1
+version: 1.0.0
 repository: https://github.com/d-fiber/fiber_chrono
 issue_tracker: https://github.com/d-fiber/fiber_chrono/issues
-
-resolution: workspace
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"
 
 dependencies:
-  fiber_chrono: ^1.0.1
+  fiber_chrono: ^1.0.0
   flutter:
     sdk: flutter
 
 dev_dependencies:
-  fiber_database: ^2.0.0
+  fiber_database: ^1.2.1
   flutter_test:
     sdk: flutter

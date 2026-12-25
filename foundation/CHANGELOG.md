@@ -1,7 +1,11 @@
-## 1.0.2
+## 1.1.0
 
-* Requires `fiber_database` 2.0.0 and `fiber_log` 3.3.3 or later, their latest versions: key rotations run one after the other, imports refuse values the tables cannot read back, and text matches handle lone surrogates and the NUL character. The timings and their API are unchanged.
-* Requires `fiber_observable` 3.0.3 and `sqlite3` 3.9.4 or later, their latest versions.
+* Requires `fiber_database` 2.0.0 and `fiber_log` 3.4.0 or later, their latest versions: key rotations run one after the other, imports refuse values the tables cannot read back, and text matches handle lone surrogates and the NUL character. The timings and their API are unchanged.
+* Requires `fiber_parity` 2.0.0 and `fiber_observable` 3.0.4 or later, their latest versions. `ChronoOptions`, `DeviceSnapshot`, `ServiceCallId`, `CallTree`, `MethodTiming`, `ServiceCall` and `CallQuery` take the equality of `fiber_parity` 2.0.0 in three edge cases:
+  * a map keyed by NaN compares its values;
+  * a set or a map with an equality of its own, such as `Map.identity()`, is compared by its contents;
+  * an `int` equals a `double` only when the `double` holds exactly that `int`.
+* Requires `sqlite3` 3.9.4 or later, its latest version.
 
 ## 1.0.1
 

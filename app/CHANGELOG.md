@@ -1,7 +1,3 @@
-## 1.0.1
-
-* Requires `fiber_chrono` 1.0.1 or later, its latest version, and tests with `fiber_database` 2.0.0. The API is unchanged.
-
 ## 1.0.0
 
 * Adds `ChronoWriter`, which writes the measures of `fiber_app` (`measure`, `measureAsync`) and can neither read nor delete them.
