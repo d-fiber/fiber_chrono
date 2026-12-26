@@ -70,9 +70,9 @@ final class ChronoOptions with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('isEnabled', isEnabled)
-    ..value('keepFor', keepFor)
-    ..value('maxCalls', maxCalls)
-    ..value('slowSync', slowSync)
-    ..value('slowAsync', slowAsync);
+    ..value(name: 'isEnabled', value: isEnabled)
+    ..value(name: 'keepFor', value: keepFor)
+    ..value(name: 'maxCalls', value: maxCalls)
+    ..value(name: 'slowSync', value: slowSync)
+    ..value(name: 'slowAsync', value: slowAsync);
 }

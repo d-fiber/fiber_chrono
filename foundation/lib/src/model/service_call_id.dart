@@ -33,7 +33,7 @@ import 'package:meta/meta.dart';
 /// Which timed call a record is: its number in the launch it was made in.
 ///
 /// A crash names the call it went out of with one, read with
-/// `Chrono.instance.byId(id)`.
+/// `Chrono.instance.key(id)`.
 @immutable
 final class ServiceCallId with Parity {
   /// The launch the call was made in, as a time in microseconds since the
@@ -48,6 +48,6 @@ final class ServiceCallId with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('run', run)
-    ..value('sequence', sequence);
+    ..value(name: 'run', value: run)
+    ..value(name: 'sequence', value: sequence);
 }

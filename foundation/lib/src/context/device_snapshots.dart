@@ -45,7 +45,6 @@ import 'package:fiber_observable/fiber_observable.dart';
 final class DeviceSnapshots {
   /// The snapshots of the app.
   static final DeviceSnapshots instance = DeviceSnapshots();
-
   final ObservableObject<DeviceSnapshot> _current = ObservableObject(value: DeviceSnapshot.unknown);
 
   /// The device as it is now, [DeviceSnapshot.unknown] until it is set.

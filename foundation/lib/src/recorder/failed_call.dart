@@ -34,6 +34,8 @@ import 'package:meta/meta.dart';
 /// call it escaped from.
 @immutable
 final class FailedCall {
+  static final Expando<FailedCall> _ofError = Expando('the timed call an error went out of');
+
   /// The run of the call.
   final int run;
 
@@ -45,8 +47,6 @@ final class FailedCall {
 
   /// The call [sequence] of [run], to [member].
   const FailedCall({required this.run, required this.sequence, required this.member});
-
-  static final Expando<FailedCall> _ofError = Expando('the timed call an error went out of');
 
   /// The call [error] went out of first, `null` when it went out of no
   /// timed call.

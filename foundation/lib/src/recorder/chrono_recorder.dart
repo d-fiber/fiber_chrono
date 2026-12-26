@@ -45,7 +45,6 @@ import 'package:fiber_chrono/src/recorder/pending_calls.dart';
 final class ChronoRecorder {
   /// The recorder of the app.
   static final ChronoRecorder instance = ChronoRecorder();
-
   final Object _frameKey = Object();
   final Stopwatch _clock = Stopwatch();
   int _startMicros = 0;

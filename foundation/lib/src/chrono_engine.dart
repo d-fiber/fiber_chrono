@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'dart:async';
-import 'dart:developer' as developer;
 
 import 'package:clock/clock.dart';
 import 'package:fiber_chrono/gen/database/tables.g.dart';
@@ -55,7 +54,7 @@ import 'package:sqlite3/common.dart';
 /// await ChronoEngine.instance.stop();
 /// ```
 ///
-/// It never throws into a call: a write that fails is printed once and
+/// It never throws into a call: a write that fails is logged once and
 /// stops the timings for the rest of the launch.
 final class ChronoEngine {
   /// The engine of the app.
@@ -72,7 +71,6 @@ final class ChronoEngine {
 
   /// The tag of the warnings it writes to the logs.
   static const LogTag logTag = LogTag('chrono');
-
   final ObservableBoolean _isRecording = ObservableBoolean();
   final Map<ChronoMember, DateTime> _lastWarnings = {};
   ChronoOptions _options = const ChronoOptions();
@@ -84,15 +82,15 @@ final class ChronoEngine {
   /// Whether calls are timed now, and as it changes.
   Observable<bool> get isRecording => _isRecording.observable();
 
-  /// Opens the table, deletes the calls older than the options keep, and
+  /// Sets the table up, deletes the calls older than the options keep, and
   /// starts timing calls, as [options] says.
   ///
   /// A `keepFor` longer than 30 days keeps the calls 30 days and writes a
   /// warning to the logs. [database] and [keys] replace the database file
   /// and the key store of the system, for a test. Calling it while started
-  /// does nothing, and calling it while a start is opening the table waits
-  /// for that start. A [stop] asked while the table opens wins: the table
-  /// is closed again and no call is timed.
+  /// does nothing, and calling it while a start sets the table up waits
+  /// for that start. A [stop] asked while the table is set up wins: the table
+  /// is released again and no call is timed.
   ///
   /// Throws a [ChronoException] of code [ChronoErrorCode.invalidOptions]
   /// for a `keepFor` that is not positive or a `maxCalls` below 1, and the
@@ -106,16 +104,16 @@ final class ChronoEngine {
     final starting = _starting;
     if (starting != null) return starting;
     if (chronoSlot.store != null || !options.isEnabled) return;
-    final opening = _open(options: options, database: database, keys: keys);
-    _starting = opening;
+    final setup = _initialize(options: options, database: database, keys: keys);
+    _starting = setup;
     try {
-      await opening;
+      await setup;
     } finally {
       _starting = null;
     }
   }
 
-  Future<void> _open({
+  Future<void> _initialize({
     required ChronoOptions options,
     required CommonDatabase? database,
     required DatabaseKeyStore keys,
@@ -127,9 +125,11 @@ final class ChronoEngine {
       );
     }
     final generation = _generation;
-    final store = ChronoStore(await ChronoTables.open(database: database, keys: keys));
+    final tables = ChronoTables();
+    await tables.initialize(database: database, keys: keys);
+    final store = ChronoStore(tables);
     if (generation != _generation) {
-      await _close(store);
+      await _dispose(store);
       return;
     }
     _options = options;
@@ -151,8 +151,8 @@ final class ChronoEngine {
     if (++_flushes % flushesPerTrim == 0) _trim(store);
   }
 
-  /// Writes the calls still in memory, stops timing calls and closes the
-  /// table. Does nothing while stopped, and never throws.
+  /// Writes the calls still in memory, stops timing calls and releases
+  /// the table. Does nothing while stopped, and never throws.
   Future<void> stop() async {
     _generation++;
     final store = chronoSlot.store;
@@ -165,14 +165,14 @@ final class ChronoEngine {
     _write(store: store, calls: calls);
     _lastWarnings.clear();
     _flushes = 0;
-    await _close(store);
+    await _dispose(store);
   }
 
-  static Future<void> _close(ChronoStore store) async {
+  static Future<void> _dispose(ChronoStore store) async {
     try {
-      await store.close();
+      await store.dispose();
     } on Object catch (failure, stackTrace) {
-      _print(message: 'The table of the timings could not be closed.', failure: failure, stackTrace: stackTrace);
+      _warn(message: 'The table of the timings could not be released.', failure: failure, stackTrace: stackTrace);
     }
   }
 
@@ -182,7 +182,7 @@ final class ChronoEngine {
         ..insert(calls)
         ..cap(_options.maxCalls);
     } on Object catch (failure, stackTrace) {
-      _print(
+      _warn(
         message: 'The timings could not be written; they stop for this launch.',
         failure: failure,
         stackTrace: stackTrace,
@@ -227,7 +227,7 @@ final class ChronoEngine {
     try {
       store.trim(before: clock.now().subtract(_options.effectiveKeepFor), max: _options.maxCalls);
     } on Object catch (failure, stackTrace) {
-      _print(message: 'The old timings could not be deleted.', failure: failure, stackTrace: stackTrace);
+      _warn(message: 'The old timings could not be deleted.', failure: failure, stackTrace: stackTrace);
     }
   }
 
@@ -246,6 +246,6 @@ final class ChronoEngine {
     }
   }
 
-  static void _print({required String message, required Object failure, required StackTrace stackTrace}) =>
-      developer.log(message, name: 'chrono', level: 900, error: failure, stackTrace: stackTrace);
+  static void _warn({required String message, required Object failure, required StackTrace stackTrace}) =>
+      Logan.warning(message: message, error: failure, stackTrace: stackTrace, tag: logTag);
 }

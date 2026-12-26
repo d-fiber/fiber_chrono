@@ -36,7 +36,6 @@ import 'package:fiber_chrono/src/recorder/call_origin.dart';
 import 'package:fiber_chrono/src/recorder/chrono_member.dart';
 import 'package:fiber_chrono/src/recorder/chrono_recorder.dart';
 import 'package:fiber_chrono/src/recorder/failed_call.dart';
-import 'package:fiber_chrono/src/recorder/pending_call.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const ChronoMember _load = ChronoMember(service: 'CartService', method: 'load');
@@ -241,7 +240,7 @@ void main() {
     _recorder.sync(member: _count, call: () => 0);
 
     // Assert
-    expect([for (final PendingCall call in _recorder.pending.take()) call.context], [same(offline), same(online)]);
+    expect(_recorder.pending.take().map((call) => call.context).toList(), [same(offline), same(online)]);
   });
 
   test('a call still running across a new start is not kept, so no duration goes negative', () async {
@@ -260,7 +259,7 @@ void main() {
 
     // Assert
     final calls = _recorder.pending.take();
-    expect([for (final call in calls) call.member], [_count]);
+    expect(calls.map((call) => call.member).toList(), [_count]);
     expect(calls.single.durationMicros, greaterThanOrEqualTo(0));
   });
 

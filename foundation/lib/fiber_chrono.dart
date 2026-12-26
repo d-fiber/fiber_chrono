@@ -40,7 +40,7 @@
 /// - `ChronoEngine`, which writes those calls to the encrypted table
 ///   `chrono_calls` every few seconds, and keeps them 30 days at most.
 /// - `CallSelection`, the reads and deletes of the calls by time, member,
-///   outcome and device context.
+///   outcome and device context, and `CallAtKey`, the call of one id.
 ///
 /// ```dart
 /// await ChronoEngine.instance.start();
@@ -68,6 +68,7 @@ export 'package:fiber_chrono/src/model/service_call.dart';
 export 'package:fiber_chrono/src/model/service_call_id.dart';
 export 'package:fiber_chrono/src/query/call_order.dart';
 export 'package:fiber_chrono/src/query/call_query.dart';
+export 'package:fiber_chrono/src/read/call_at_key.dart';
 export 'package:fiber_chrono/src/read/call_selection.dart';
 export 'package:fiber_chrono/src/read/chrono_observable.dart';
 export 'package:fiber_chrono/src/recorder/call_origin.dart';

@@ -48,6 +48,9 @@ import 'package:meta/meta.dart';
 /// ```
 @immutable
 final class DeviceSnapshot with Parity {
+  /// A device of which nothing is known.
+  static const DeviceSnapshot unknown = DeviceSnapshot();
+
   /// How far the internet answered.
   final SnapshotReachability? reachability;
 
@@ -131,15 +134,15 @@ final class DeviceSnapshot with Parity {
   /// final snapshot = DeviceSnapshot.fromJson(jsonDecode(line) as Map<String, Object?>);
   /// ```
   factory DeviceSnapshot.fromJson(Map<String, Object?> json) => DeviceSnapshot(
-    reachability: _enumOf(SnapshotReachability.values, json['reachability']),
-    network: _enumOf(SnapshotNetwork.values, json['network']),
+    reachability: _enumOf(values: SnapshotReachability.values, name: json['reachability']),
+    network: _enumOf(values: SnapshotNetwork.values, name: json['network']),
     isMetered: _of<bool>(json['isMetered']),
     batteryLevel: _of<int>(json['batteryLevel']),
-    battery: _enumOf(SnapshotBattery.values, json['battery']),
+    battery: _enumOf(values: SnapshotBattery.values, name: json['battery']),
     isPowerSaving: _of<bool>(json['isPowerSaving']),
     isForeground: _of<bool>(json['isForeground']),
-    thermal: _enumOf(SnapshotThermal.values, json['thermal']),
-    memoryPressure: _enumOf(SnapshotMemoryPressure.values, json['memoryPressure']),
+    thermal: _enumOf(values: SnapshotThermal.values, name: json['thermal']),
+    memoryPressure: _enumOf(values: SnapshotMemoryPressure.values, name: json['memoryPressure']),
     availableMemoryBytes: _of<int>(json['availableMemoryBytes']),
     freeStorageBytes: _of<int>(json['freeStorageBytes']),
     locale: _of<String>(json['locale']),
@@ -150,9 +153,6 @@ final class DeviceSnapshot with Parity {
     appVersion: _of<String>(json['appVersion']),
     buildNumber: _of<String>(json['buildNumber']),
   );
-
-  /// A device of which nothing is known.
-  static const DeviceSnapshot unknown = DeviceSnapshot();
 
   /// Whether the internet did not answer: offline, or behind a captive
   /// network.
@@ -183,26 +183,26 @@ final class DeviceSnapshot with Parity {
 
   static T? _of<T>(Object? value) => value is T ? value : null;
 
-  static T? _enumOf<T extends Enum>(List<T> values, Object? name) => values.asNameMap()[name];
+  static T? _enumOf<T extends Enum>({required List<T> values, required Object? name}) => values.asNameMap()[name];
 
   @override
   void props(ParityProps props) => props
-    ..value('reachability', reachability)
-    ..value('network', network)
-    ..value('isMetered', isMetered)
-    ..value('batteryLevel', batteryLevel)
-    ..value('battery', battery)
-    ..value('isPowerSaving', isPowerSaving)
-    ..value('isForeground', isForeground)
-    ..value('thermal', thermal)
-    ..value('memoryPressure', memoryPressure)
-    ..value('availableMemoryBytes', availableMemoryBytes)
-    ..value('freeStorageBytes', freeStorageBytes)
-    ..value('locale', locale)
-    ..value('timeZone', timeZone)
-    ..value('osName', osName)
-    ..value('osVersion', osVersion)
-    ..value('deviceModel', deviceModel)
-    ..value('appVersion', appVersion)
-    ..value('buildNumber', buildNumber);
+    ..value(name: 'reachability', value: reachability)
+    ..value(name: 'network', value: network)
+    ..value(name: 'isMetered', value: isMetered)
+    ..value(name: 'batteryLevel', value: batteryLevel)
+    ..value(name: 'battery', value: battery)
+    ..value(name: 'isPowerSaving', value: isPowerSaving)
+    ..value(name: 'isForeground', value: isForeground)
+    ..value(name: 'thermal', value: thermal)
+    ..value(name: 'memoryPressure', value: memoryPressure)
+    ..value(name: 'availableMemoryBytes', value: availableMemoryBytes)
+    ..value(name: 'freeStorageBytes', value: freeStorageBytes)
+    ..value(name: 'locale', value: locale)
+    ..value(name: 'timeZone', value: timeZone)
+    ..value(name: 'osName', value: osName)
+    ..value(name: 'osVersion', value: osVersion)
+    ..value(name: 'deviceModel', value: deviceModel)
+    ..value(name: 'appVersion', value: appVersion)
+    ..value(name: 'buildNumber', value: buildNumber);
 }

@@ -88,13 +88,13 @@ final class MethodTiming with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('service', service)
-    ..value('method', method)
-    ..value('calls', calls)
-    ..value('failures', failures)
-    ..value('p50', p50)
-    ..value('p95', p95)
-    ..value('p99', p99)
-    ..value('max', max)
-    ..value('total', total);
+    ..value(name: 'service', value: service)
+    ..value(name: 'method', value: method)
+    ..value(name: 'calls', value: calls)
+    ..value(name: 'failures', value: failures)
+    ..value(name: 'p50', value: p50)
+    ..value(name: 'p95', value: p95)
+    ..value(name: 'p99', value: p99)
+    ..value(name: 'max', value: max)
+    ..value(name: 'total', value: total);
 }

@@ -1,3 +1,34 @@
+## 3.0.0
+
+### Breaking changes
+
+The call of one id is read through `CallAtKey`, and the store under the reads names its calls with a selector, then says what to do with them: `store.where(query).get()`, `store.key(id).tree()`. Migration: replace each name as the table below says.
+
+| Removed | Replacement |
+|---|---|
+| `CallSelection.byId(id)` | `CallAtKey(id)` |
+| `CallSelection.tree(id)` | `CallAtKey(id).tree` |
+| `ChronoStore.select(query)` | `ChronoStore.where(query).get()` |
+| `ChronoStore.count(query)` | `ChronoStore.where(query).count()` |
+| `ChronoStore.timings(query)` | `ChronoStore.where(query).timings()` |
+| `ChronoStore.delete(query)` | `ChronoStore.where(query).delete()` |
+| `ChronoStore.byId(id)` | `ChronoStore.key(id).get()` |
+| `ChronoStore.tree(id)` | `ChronoStore.key(id).tree()` |
+| `ChronoStore.close()` | `ChronoStore.dispose()` |
+| `await ChronoTables.open(database:, keys:)` | `final tables = ChronoTables(); await tables.initialize(database:, keys:);` |
+| `await ChronoTables.inMemory(clock:)` | `final tables = ChronoTables(); await tables.initialize(isInMemory: true, clock:);` |
+| `ChronoTables.close()` | `await ChronoTables.dispose()` |
+
+* `ChronoEngine.start` takes the `DatabaseKeyStore` of `fiber_database` 3, whose `read()` and `write(key)` are now `get()` and `save(key)`.
+* `ChronoObservable` and `ChronoEngine.isRecording` are the observables of `fiber_observable` 4.
+* `ChronoEngine.logTag` is the `LogTag` of `fiber_log` 5.
+* The `toString` of `ChronoOptions`, `DeviceSnapshot`, `ServiceCallId`, `CallTree`, `MethodTiming`, `ServiceCall` and `CallQuery` escapes the texts it quotes, as `fiber_parity` 3.0.0 does: a backslash, a quote, a line break or a control character in a text no longer reads as another field. Texts without them print as before.
+* A failed write or release of the table is written to the logs as a warning tagged `chrono`, instead of to the console.
+
+### Dependencies
+
+* Requires `fiber_database` 3.1.0, `fiber_log` 5.0.0, `fiber_observable` 4.0.1 and `fiber_parity` 3.0.0, their latest versions. The table `chrono_calls` is unchanged: the calls a device already keeps read back as they were written.
+
 ## 2.0.2
 
 * Fixes the slow-call warnings after a clock set back: they are no longer muted until the clock catches up, and still come at most once per member and minute.
