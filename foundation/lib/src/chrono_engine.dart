@@ -151,8 +151,8 @@ final class ChronoEngine {
     if (++_flushes % flushesPerTrim == 0) _trim(store);
   }
 
-  /// Writes the calls still in memory, stops timing calls and closes the
-  /// table. Does nothing while stopped, and never throws.
+  /// Writes the calls still in memory, stops timing calls and releases
+  /// the table. Does nothing while stopped, and never throws.
   Future<void> stop() async {
     _generation++;
     final store = chronoSlot.store;
