@@ -41,7 +41,7 @@ import 'package:sqlite3/common.dart';
 ///
 /// ```dart
 /// final slowest = Chrono.instance.slowest(10).value;
-/// Chrono.instance.ofService('CartService').timings.stream.listen(showTimings);
+/// Chrono.instance.service('CartService').timings.stream.listen(showTimings);
 /// Chrono.instance.offline.count.value;
 /// Chrono.instance.before(DateTime.now().subtract(const Duration(days: 7))).delete();
 /// ```
@@ -64,6 +64,16 @@ final class Chrono {
   /// Whether calls are timed now, and as it changes.
   Observable<bool> get isRecording => ChronoEngine.instance.isRecording;
 
+  /// Whether [initialize] has started the timings, and as it changes: the
+  /// reads throw a [ChronoException] of code `notInitialized` while it is
+  /// `false`, before [initialize], after [dispose], when the options turn
+  /// the timings off, and after a write that failed.
+  ///
+  /// ```dart
+  /// if (Chrono.instance.isInitialized.value) showTimings(Chrono.instance.all.timings.value);
+  /// ```
+  Observable<bool> get isInitialized => ChronoEngine.instance.isRecording;
+
   /// Every call kept, the latest first.
   CallSelection get all => where(const CallQuery());
 
@@ -82,10 +92,10 @@ final class Chrono {
 
   /// The calls of the contract [service], such as `CartService`, the latest
   /// first.
-  CallSelection ofService(String service) => where(CallQuery(services: [service]));
+  CallSelection service(String service) => where(CallQuery(services: [service]));
 
   /// The calls of [service].[method], the latest first.
-  CallSelection ofMethod({required String service, required String method}) =>
+  CallSelection method({required String service, required String method}) =>
       where(CallQuery(services: [service], method: method));
 
   /// The [count] longest calls, the longest first.
@@ -102,11 +112,13 @@ final class Chrono {
   CallSelection where(CallQuery query) => CallSelection(query);
 
   /// The call [id], `null` when it is not kept, such as the call a crash
-  /// went out of.
-  ChronoObservable<ServiceCall?> byId(ServiceCallId id) => CallSelection.byId(id);
-
-  /// The call [id] with every call it made, nested.
-  ChronoObservable<CallTree?> tree(ServiceCallId id) => CallSelection.tree(id);
+  /// went out of, and its `tree`, the call with every call it made, nested.
+  ///
+  /// ```dart
+  /// final call = Chrono.instance.key(id).value;
+  /// final tree = Chrono.instance.key(id).tree.value;
+  /// ```
+  CallAtKey key(ServiceCallId id) => CallAtKey(id);
 
   /// What [run] returns, timed as [scope].[name], such as work a service
   /// does outside its contract.

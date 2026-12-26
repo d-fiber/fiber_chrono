@@ -30,7 +30,7 @@ flutter pub add fiber_services_chrono
 
 ```dart
 final slowest = Chrono.instance.slowest(10).value;
-Chrono.instance.ofService('CartService').timings.stream.listen(showTimings);
+Chrono.instance.service('CartService').timings.stream.listen(showTimings);
 Chrono.instance.before(DateTime.now().subtract(const Duration(days: 7))).delete();
 final image = Chrono.instance.measure(name: 'resize_photo', run: () => resize(photo));
 ```

@@ -45,7 +45,7 @@ final class RoutesPage extends StatelessWidget {
     );
     return Scaffold(
       appBar: AppBar(title: const Text('Routes')),
-      body: ListView(children: [for (final route in routes) ListTile(title: Text(route))]),
+      body: ListView(children: routes.map((route) => ListTile(title: Text(route))).toList()),
     );
   }
 }

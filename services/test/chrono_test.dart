@@ -54,8 +54,8 @@ void main() {
 
     // Assert
     expect(_chrono.all.count.value, 2);
-    expect(_chrono.ofService('PaymentService').value.single.method, 'charge');
-    expect(_chrono.ofMethod(service: 'CartService', method: 'load').count.value, 1);
+    expect(_chrono.service('PaymentService').value.single.method, 'charge');
+    expect(_chrono.method(service: 'CartService', method: 'load').count.value, 1);
     expect(_chrono.latest(1).value, hasLength(1));
     expect(_chrono.slowest(5).value, hasLength(2));
     expect(_chrono.isRecording.value, isTrue);
@@ -71,8 +71,8 @@ void main() {
 
     // Assert
     expect(value + later, 7);
-    expect(_chrono.ofMethod(service: 'app', method: 'resize_photo').count.value, 1);
-    expect(_chrono.ofService('sync').value.single.method, 'upload');
+    expect(_chrono.method(service: 'app', method: 'resize_photo').count.value, 1);
+    expect(_chrono.service('sync').value.single.method, 'upload');
   });
 
   test('the calls after, before and between dates are read and deleted', () {
@@ -106,19 +106,31 @@ void main() {
       call: () async => _chrono.timeCall(member: _charge, call: () => 1),
     );
     _chrono.flush();
-    final root = _chrono.ofMethod(service: 'CartService', method: 'load').value.single;
+    final root = _chrono.method(service: 'CartService', method: 'load').value.single;
 
     // Act
     final failures = _chrono.failures.value;
     final offline = _chrono.offline.count.value;
-    final byId = _chrono.byId(root.id).value;
-    final tree = _chrono.tree(root.id).value;
+    final found = _chrono.key(root.id).value;
+    final tree = _chrono.key(root.id).tree.value;
 
     // Assert
     expect(failures.single.errorType, 'FormatException');
     expect(offline, 3);
-    expect(byId?.origin, CallOrigin.startup);
+    expect(found?.origin, CallOrigin.startup);
     expect(tree?.children.single.call.method, 'charge');
     DeviceSnapshots.instance.current = DeviceSnapshot.unknown;
+  });
+
+  test('isInitialized is true once initialized, and false once disposed', () async {
+    // Arrange
+    final isInitializedBefore = _chrono.isInitialized.value;
+
+    // Act
+    await _chrono.dispose();
+
+    // Assert
+    expect(isInitializedBefore, isTrue);
+    expect(_chrono.isInitialized.value, isFalse);
   });
 }
