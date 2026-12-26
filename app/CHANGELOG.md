@@ -1,3 +1,7 @@
+## 1.1.0
+
+* Requires `fiber_chrono` 3.0.0 or later, its latest version, and tests with `fiber_database` 3.1.0. The API of `ChronoWriter` is unchanged.
+
 ## 1.0.2
 
 * Requires `fiber_chrono` 2.0.2 or later, its latest version. The API is unchanged.

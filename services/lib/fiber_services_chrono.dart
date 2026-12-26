@@ -41,6 +41,7 @@ library;
 
 export 'package:fiber_chrono/fiber_chrono.dart'
     show
+        CallAtKey,
         CallOrder,
         CallOrigin,
         CallQuery,

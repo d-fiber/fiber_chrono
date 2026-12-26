@@ -1,3 +1,28 @@
+## 3.0.0
+
+### Breaking changes
+
+Every read of `Chrono` names its calls with a selector named after what it selects: `Chrono.instance.service('CartService')`, `Chrono.instance.key(id)`. Migration: replace each name as the table below says.
+
+| Removed | Replacement |
+|---|---|
+| `Chrono.instance.ofService(service)` | `Chrono.instance.service(service)` |
+| `Chrono.instance.ofMethod(service:, method:)` | `Chrono.instance.method(service:, method:)` |
+| `Chrono.instance.byId(id)` | `Chrono.instance.key(id)` |
+| `Chrono.instance.tree(id)` | `Chrono.instance.key(id).tree` |
+
+* `Chrono.initialize` takes the `DatabaseKeyStore` of `fiber_database` 3, whose `read()` and `write(key)` are now `get()` and `save(key)`.
+* The classes re-exported from `fiber_chrono` 3.0.0 follow it: `ChronoObservable` is an observable of `fiber_observable` 4, and the `toString` of `ChronoOptions`, `DeviceSnapshot`, `ServiceCallId`, `CallTree`, `MethodTiming`, `ServiceCall` and `CallQuery` escapes the texts it quotes, as `fiber_parity` 3.0.0 does.
+
+### Features
+
+* `Chrono.instance.isInitialized`, whether `initialize` has started the timings, as an `Observable<bool>`: the reads throw a `ChronoException` of code `notInitialized` while it is `false`.
+* `CallAtKey`, re-exported from `fiber_chrono`: the call of one id, with its `tree`.
+
+### Dependencies
+
+* Requires `fiber_chrono` 3.0.0 and `fiber_database` 3.1.0, their latest versions.
+
 ## 2.0.1
 
 * Requires `fiber_chrono` 2.0.2 or later, its latest version: the slow-call warnings come back after a clock set back, and `timings()` no longer merges two members when a name holds a NUL character. The API is unchanged.

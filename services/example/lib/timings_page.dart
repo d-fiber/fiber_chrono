@@ -41,7 +41,7 @@ final class TimingsPage extends StatelessWidget {
     appBar: AppBar(title: const Text('Timings')),
     body: StreamBuilder<int>(
       stream: Chrono.instance.all.count.stream,
-      builder: (context, snapshot) => Center(child: Text('${snapshot.data ?? 0} calls timed')),
+      builder: (_, snapshot) => Center(child: Text('${snapshot.data ?? 0} calls timed')),
     ),
     floatingActionButton: const FloatingActionButton(
       tooltip: 'Time a call',

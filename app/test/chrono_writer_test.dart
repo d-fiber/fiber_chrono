@@ -49,7 +49,7 @@ void main() {
     // Assert
     final calls = CallSelection(const CallQuery(order: CallOrder.oldestFirst)).value;
     expect(value + later, 7);
-    expect([for (final call in calls) '${call.service}.${call.method}'], ['app.build_routes', 'app.load_theme']);
+    expect(calls.map((call) => '${call.service}.${call.method}').toList(), ['app.build_routes', 'app.load_theme']);
   });
 
   test('a measure runs untimed while the timings are stopped', () async {
