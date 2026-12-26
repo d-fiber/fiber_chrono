@@ -29,10 +29,8 @@
 
 import 'package:collection/collection.dart';
 import 'package:fiber_chrono/src/errors/chrono_exception.dart';
-import 'package:fiber_chrono/src/model/call_tree.dart';
 import 'package:fiber_chrono/src/model/method_timing.dart';
 import 'package:fiber_chrono/src/model/service_call.dart';
-import 'package:fiber_chrono/src/model/service_call_id.dart';
 import 'package:fiber_chrono/src/query/call_query.dart';
 import 'package:fiber_chrono/src/read/chrono_observable.dart';
 import 'package:fiber_chrono/src/store/call_filter.dart';
@@ -57,22 +55,15 @@ final class CallSelection extends ChronoObservable<List<ServiceCall>> {
 
   /// The calls [query] selects.
   CallSelection(this.query)
-    : super(read: (store) => store.select(query), same: const ListEquality<ServiceCall>().equals);
-
-  /// The call [id], `null` when it is not kept.
-  static ChronoObservable<ServiceCall?> byId(ServiceCallId id) => ChronoObservable(read: (store) => store.byId(id));
-
-  /// The call [id] with every call it made, nested, `null` when it is not
-  /// kept.
-  static ChronoObservable<CallTree?> tree(ServiceCallId id) => ChronoObservable(read: (store) => store.tree(id));
+    : super(read: (store) => store.where(query).get(), same: const ListEquality<ServiceCall>().equals);
 
   /// How many calls match, whatever the limit.
-  ChronoObservable<int> get count => ChronoObservable(read: (store) => store.count(query));
+  ChronoObservable<int> get count => ChronoObservable(read: (store) => store.where(query).count());
 
   /// How long the calls of each member that match took, the slowest p95
   /// first, whatever the order and the limit.
   ChronoObservable<List<MethodTiming>> get timings =>
-      ChronoObservable(read: (store) => store.timings(query), same: const ListEquality<MethodTiming>().equals);
+      ChronoObservable(read: (store) => store.where(query).timings(), same: const ListEquality<MethodTiming>().equals);
 
   /// Deletes the calls that match, whatever the order and the limit, and
   /// answers how many it deleted.
@@ -82,6 +73,6 @@ final class CallSelection extends ChronoObservable<List<ServiceCall>> {
   /// when the table cannot be written.
   int delete() {
     checkCallQuery(query);
-    return chronoSlot.read<int>((store) => store.delete(query));
+    return chronoSlot.read<int>((store) => store.where(query).delete());
   }
 }

@@ -54,6 +54,6 @@ final class CallTree with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('call', call)
-    ..value('children', children);
+    ..value(name: 'call', value: call)
+    ..value(name: 'children', value: children);
 }

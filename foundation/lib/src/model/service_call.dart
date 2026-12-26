@@ -92,14 +92,14 @@ final class ServiceCall with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('id', id)
-    ..value('parent', parent)
-    ..value('service', service)
-    ..value('method', method)
-    ..value('startedAt', startedAt)
-    ..value('duration', duration)
-    ..value('errorType', errorType)
-    ..value('origin', origin)
-    ..value('job', job)
-    ..value('context', context);
+    ..value(name: 'id', value: id)
+    ..value(name: 'parent', value: parent)
+    ..value(name: 'service', value: service)
+    ..value(name: 'method', value: method)
+    ..value(name: 'startedAt', value: startedAt)
+    ..value(name: 'duration', value: duration)
+    ..value(name: 'errorType', value: errorType)
+    ..value(name: 'origin', value: origin)
+    ..value(name: 'job', value: job)
+    ..value(name: 'context', value: context);
 }

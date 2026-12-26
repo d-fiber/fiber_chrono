@@ -36,7 +36,6 @@ import 'package:fiber_chrono/src/recorder/pending_call.dart';
 final class PendingCalls {
   /// How many calls it keeps at most.
   final int capacity;
-
   List<PendingCall> _calls = [];
 
   /// How many calls did not fit since the last `takeDropped`.

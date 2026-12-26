@@ -118,17 +118,17 @@ final class CallQuery with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('from', from)
-    ..value('to', to)
-    ..value('services', services)
-    ..value('method', method)
-    ..value('isFailed', isFailed)
-    ..value('origins', origins)
-    ..value('minDuration', minDuration)
-    ..value('reachabilities', reachabilities)
-    ..value('isPowerSaving', isPowerSaving)
-    ..value('maxBatteryLevel', maxBatteryLevel)
-    ..value('isForeground', isForeground)
-    ..value('order', order)
-    ..value('limit', limit);
+    ..value(name: 'from', value: from)
+    ..value(name: 'to', value: to)
+    ..value(name: 'services', value: services)
+    ..value(name: 'method', value: method)
+    ..value(name: 'isFailed', value: isFailed)
+    ..value(name: 'origins', value: origins)
+    ..value(name: 'minDuration', value: minDuration)
+    ..value(name: 'reachabilities', value: reachabilities)
+    ..value(name: 'isPowerSaving', value: isPowerSaving)
+    ..value(name: 'maxBatteryLevel', value: maxBatteryLevel)
+    ..value(name: 'isForeground', value: isForeground)
+    ..value(name: 'order', value: order)
+    ..value(name: 'limit', value: limit);
 }

@@ -43,8 +43,8 @@ const ChronoMember _charge = ChronoMember(service: 'PaymentService', method: 'ch
 
 final DateTime _start = DateTime.utc(2026, 12, 21, 10);
 
-Future<void> _startAt(DateTime now, {ChronoOptions options = const ChronoOptions()}) => withClock(
-  Clock.fixed(now),
+Future<void> _startEngine({ChronoOptions options = const ChronoOptions()}) => withClock(
+  Clock.fixed(_start),
   () => ChronoEngine.instance.start(options: options, database: inMemoryDatabase(), keys: MemoryKeyStore()),
 );
 
@@ -53,29 +53,29 @@ final MemoryKeyStore _keys = MemoryKeyStore();
 /// Keeps a call timed at the first launch in [database], then stops the
 /// engine as the app closes.
 Future<void> _keepOldCall(CommonDatabase database) async {
-  final held = await ChronoTables.open(database: database, keys: _keys);
-  addTearDown(held.close);
+  final held = ChronoTables();
+  await held.initialize(database: database, keys: _keys);
+  addTearDown(held.dispose);
   await withClock(Clock.fixed(_start), () => ChronoEngine.instance.start(database: database, keys: _keys));
   _record(_load);
   await ChronoEngine.instance.stop();
 }
 
 /// Starts the engine at [now] on [database], with [options].
-Future<void> _launchAt(
-  DateTime now, {
+Future<void> _launchAt({
+  required DateTime now,
   required CommonDatabase database,
   ChronoOptions options = const ChronoOptions(),
 }) => withClock(Clock.fixed(now), () => ChronoEngine.instance.start(options: options, database: database, keys: _keys));
 
-void _record(ChronoMember member, {bool isFailed = false}) {
-  if (isFailed) {
-    try {
-      ChronoRecorder.instance.sync<void>(member: member, call: () => throw const FormatException('bad'));
-    } on FormatException {
-      return;
-    }
+void _record(ChronoMember member) => ChronoRecorder.instance.sync(member: member, call: () => 0);
+
+void _recordFailure(ChronoMember member) {
+  try {
+    ChronoRecorder.instance.sync<void>(member: member, call: () => throw const FormatException('bad'));
+  } on FormatException {
+    return;
   }
-  ChronoRecorder.instance.sync(member: member, call: () => 0);
 }
 
 void main() {
@@ -91,7 +91,7 @@ void main() {
 
   test('the calls flushed are read back, the latest first', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     _record(_count);
 
@@ -100,14 +100,14 @@ void main() {
     final calls = CallSelection(const CallQuery()).value;
 
     // Assert
-    expect([for (final call in calls) call.method], ['count', 'load']);
+    expect(calls.map((call) => call.method).toList(), ['count', 'load']);
   });
 
   test('a query narrows by service, method and outcome', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
-    _record(_charge, isFailed: true);
+    _recordFailure(_charge);
     _record(_charge);
     ChronoEngine.instance.flush();
 
@@ -124,7 +124,7 @@ void main() {
 
   test('a query narrows by the device context of the moment', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     DeviceSnapshots.instance.current = const DeviceSnapshot(
       reachability: SnapshotReachability.offline,
       batteryLevel: 9,
@@ -152,9 +152,9 @@ void main() {
 
   test('timings give the count, the failures and the percentiles per member', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_charge);
-    _record(_charge, isFailed: true);
+    _recordFailure(_charge);
     _record(_load);
     ChronoEngine.instance.flush();
 
@@ -172,7 +172,7 @@ void main() {
 
   test('the calls between two dates are read and deleted, the end excluded', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     ChronoEngine.instance.flush();
     final startedAt = CallSelection(const CallQuery()).value.single.startedAt;
@@ -193,7 +193,7 @@ void main() {
 
   test('a delete by service keeps the other calls', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     _record(_charge);
     ChronoEngine.instance.flush();
@@ -208,7 +208,7 @@ void main() {
 
   test('a selection stream gives the calls again after a flush', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final seen = <int>[];
     final subscription = CallSelection(const CallQuery()).count.stream.listen(seen.add);
     await pumpEventQueue();
@@ -225,7 +225,7 @@ void main() {
 
   test('a tree nests the calls a call made', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     await ChronoRecorder.instance.future(
       member: _load,
       call: () async {
@@ -237,25 +237,25 @@ void main() {
     final root = CallSelection(const CallQuery(method: 'load')).value.single;
 
     // Act
-    final tree = CallSelection.tree(root.id).value;
+    final tree = CallAtKey(root.id).tree.value;
 
     // Assert
     expect(tree?.call.id, root.id);
-    expect([for (final child in tree!.children) child.call.method], ['count', 'charge']);
+    expect(tree!.children.map((child) => child.call.method).toList(), ['count', 'charge']);
     expect(tree.children.last.children.single.call.parent, tree.children.last.call.id);
   });
 
   test('a call is found by its id, and none once deleted', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     ChronoEngine.instance.flush();
     final id = CallSelection(const CallQuery()).value.single.id;
 
     // Act
-    final found = CallSelection.byId(id).value;
+    final found = CallAtKey(id).value;
     CallSelection(const CallQuery()).delete();
-    final gone = CallSelection.byId(id).value;
+    final gone = CallAtKey(id).value;
 
     // Assert
     expect(found?.service, 'CartService');
@@ -266,8 +266,9 @@ void main() {
     // Arrange
     final database = inMemoryDatabase();
     final keys = MemoryKeyStore();
-    final held = await ChronoTables.open(database: database, keys: keys);
-    addTearDown(held.close);
+    final held = ChronoTables();
+    await held.initialize(database: database, keys: keys);
+    addTearDown(held.dispose);
     await withClock(Clock.fixed(_start), () => ChronoEngine.instance.start(database: database, keys: keys));
     _record(_load);
     await ChronoEngine.instance.stop();
@@ -292,7 +293,7 @@ void main() {
     await _keepOldCall(database);
 
     // Act
-    await _launchAt(_start.add(const Duration(days: 31)), database: database);
+    await _launchAt(now: _start.add(const Duration(days: 31)), database: database);
 
     // Assert
     expect(CallSelection(const CallQuery()).count.value, 0);
@@ -304,7 +305,7 @@ void main() {
     await _keepOldCall(database);
 
     // Act
-    await _launchAt(_start.add(const Duration(days: 29)), database: database);
+    await _launchAt(now: _start.add(const Duration(days: 29)), database: database);
 
     // Assert
     expect(CallSelection(const CallQuery()).count.value, 1);
@@ -317,7 +318,7 @@ void main() {
 
     // Act
     await _launchAt(
-      _start.add(const Duration(days: 8)),
+      now: _start.add(const Duration(days: 8)),
       database: database,
       options: const ChronoOptions(keepFor: Duration(days: 7)),
     );
@@ -333,7 +334,7 @@ void main() {
 
     // Act
     await _launchAt(
-      _start.add(const Duration(days: 6)),
+      now: _start.add(const Duration(days: 6)),
       database: database,
       options: const ChronoOptions(keepFor: Duration(days: 7)),
     );
@@ -346,8 +347,9 @@ void main() {
     // Arrange
     final database = inMemoryDatabase();
     final keys = MemoryKeyStore();
-    final held = await ChronoTables.open(database: database, keys: keys);
-    addTearDown(held.close);
+    final held = ChronoTables();
+    await held.initialize(database: database, keys: keys);
+    addTearDown(held.dispose);
     await withClock(Clock.fixed(_start), () => ChronoEngine.instance.start(database: database, keys: keys));
     for (var index = 0; index < 5; index++) {
       _record(_load);
@@ -369,7 +371,7 @@ void main() {
     const options = ChronoOptions(keepFor: Duration.zero);
 
     // Act
-    final starting = _startAt(_start, options: options);
+    final starting = _startEngine(options: options);
 
     // Assert
     await expectLater(
@@ -407,7 +409,7 @@ void main() {
 
   test('a query whose end is before its start is refused', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final selection = CallSelection(CallQuery(from: _start, to: _start.subtract(const Duration(hours: 1))));
 
     // Act
@@ -427,7 +429,7 @@ void main() {
     const options = ChronoOptions(isEnabled: false);
 
     // Act
-    await _startAt(_start, options: options);
+    await _startEngine(options: options);
 
     // Assert
     expect(ChronoEngine.instance.isRecording.value, isFalse);
@@ -435,9 +437,9 @@ void main() {
   });
   test('the oldest first and the calls that did not fail are read', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
-    _record(_charge, isFailed: true);
+    _recordFailure(_charge);
     ChronoEngine.instance.flush();
 
     // Act
@@ -453,7 +455,7 @@ void main() {
 
   test('a negative limit is refused', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final selection = CallSelection(const CallQuery(limit: -1));
 
     // Act
@@ -470,7 +472,7 @@ void main() {
 
   test('a slow call writes one warning to the logs per member and minute', () async {
     // Arrange
-    await _startAt(_start, options: const ChronoOptions(slowSync: Duration.zero));
+    await _startEngine(options: const ChronoOptions(slowSync: Duration.zero));
     final before = Logan.recentEntries.value.length;
 
     // Act
@@ -485,7 +487,7 @@ void main() {
 
   test('the calls past the capacity of the memory are counted in a warning', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final before = Logan.recentEntries.value.length;
 
     // Act
@@ -504,7 +506,7 @@ void main() {
     final before = Logan.recentEntries.value.length;
 
     // Act
-    await _startAt(_start, options: const ChronoOptions(keepFor: Duration(days: 45)));
+    await _startEngine(options: const ChronoOptions(keepFor: Duration(days: 45)));
 
     // Assert
     final warnings = Logan.recentEntries.value.skip(before).where((entry) => entry.tag == ChronoEngine.logTag);
@@ -516,7 +518,7 @@ void main() {
     const options = ChronoOptions(maxCalls: 0);
 
     // Act
-    final starting = _startAt(_start, options: options);
+    final starting = _startEngine(options: options);
 
     // Assert
     await expectLater(
@@ -549,7 +551,7 @@ void main() {
 
   test('a future call that throws before its future keeps the call as failed', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
 
     // Act
     expect(
@@ -587,11 +589,11 @@ void main() {
 
   test('a call still running across a stop and a start leaves the timings on', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final pending = Completer<void>();
     final running = ChronoRecorder.instance.future<void>(member: _charge, call: () => pending.future);
     await ChronoEngine.instance.stop();
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
 
     // Act
@@ -601,13 +603,13 @@ void main() {
 
     // Assert
     expect(ChronoEngine.instance.isRecording.value, isTrue);
-    expect([for (final call in CallSelection(const CallQuery()).value) call.method], ['load']);
+    expect(CallSelection(const CallQuery()).value.map((call) => call.method).toList(), ['load']);
   });
 
   test('a start asked while another one opens the table waits for it', () async {
     // Arrange
-    final first = _startAt(_start);
-    final second = _startAt(_start);
+    final first = _startEngine();
+    final second = _startEngine();
 
     // Act
     await Future.wait([first, second]);
@@ -621,7 +623,7 @@ void main() {
 
   test('a stop asked while the start opens the table leaves the timings stopped', () async {
     // Arrange
-    final starting = _startAt(_start);
+    final starting = _startEngine();
 
     // Act
     await ChronoEngine.instance.stop();
@@ -634,7 +636,7 @@ void main() {
 
   test('the calls kept never pass maxCalls, even between two deletions of the old calls', () async {
     // Arrange
-    await _startAt(_start, options: const ChronoOptions(maxCalls: 10));
+    await _startEngine(options: const ChronoOptions(maxCalls: 10));
     for (var index = 0; index < 50; index++) {
       _record(_load);
     }
@@ -648,7 +650,7 @@ void main() {
 
   test('a query in local time across a spring-forward gap reads the calls of that hour', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     ChronoEngine.instance.flush();
     final from = _start.subtract(const Duration(hours: 1)).toLocal();
@@ -663,7 +665,7 @@ void main() {
 
   test('a query from year 1 to year 9999 reads the calls, and one after 2038 reads none', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     ChronoEngine.instance.flush();
 
@@ -678,7 +680,7 @@ void main() {
 
   test('a name holding a NUL, a tab or a new line reads back as it was written', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     const odd = ChronoMember(service: 'Odd\u0000Service', method: 'tab\tnew\nline');
     _record(odd);
 
@@ -693,7 +695,7 @@ void main() {
 
   test('a limit of 0 reads no call', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(_load);
     ChronoEngine.instance.flush();
 
@@ -706,7 +708,7 @@ void main() {
 
   test('a clock set back an hour does not mute the slow call warnings for an hour', () async {
     // Arrange
-    await _startAt(_start, options: const ChronoOptions(slowSync: Duration.zero));
+    await _startEngine(options: const ChronoOptions(slowSync: Duration.zero));
     final before = Logan.recentEntries.value.length;
     _record(_load);
     withClock(Clock.fixed(_start), ChronoEngine.instance.flush);
@@ -724,7 +726,7 @@ void main() {
 
   test('a service holding NUL does not merge its timings with another service', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     _record(const ChronoMember(service: 'A\u0000B', method: 'C'));
     _record(const ChronoMember(service: 'A', method: 'B\u0000C'));
 

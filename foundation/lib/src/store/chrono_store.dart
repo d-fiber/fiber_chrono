@@ -29,30 +29,42 @@
 
 import 'package:fiber_chrono/gen/database/tables.g.dart';
 import 'package:fiber_chrono/src/common/change_feed.dart';
-import 'package:fiber_chrono/src/model/call_tree.dart';
-import 'package:fiber_chrono/src/model/method_timing.dart';
-import 'package:fiber_chrono/src/model/service_call.dart';
 import 'package:fiber_chrono/src/model/service_call_id.dart';
-import 'package:fiber_chrono/src/query/call_order.dart';
 import 'package:fiber_chrono/src/query/call_query.dart';
 import 'package:fiber_chrono/src/recorder/pending_call.dart';
-import 'package:fiber_chrono/src/store/call_filter.dart';
-import 'package:fiber_chrono/src/store/table/call_row.dart';
+import 'package:fiber_chrono/src/store/stored_call_at_key.dart';
+import 'package:fiber_chrono/src/store/stored_call_selection.dart';
 
 /// The table of the timed calls, `chrono_calls`: what is written to it, how
 /// it is read, and what tells the reads it changed.
+///
+/// ```dart
+/// final store = ChronoStore(tables);
+/// store.insert(calls);
+/// final slowest = store.where(const CallQuery(order: CallOrder.slowestFirst, limit: 10)).get();
+/// final call = store.key(id).get();
+/// await store.dispose();
+/// ```
 final class ChronoStore {
   /// How many calls one transaction writes at most, so that a long write
   /// never holds a frame.
   static const int writeChunk = 256;
-
   final ChronoTables _tables;
 
   /// What tells the reads of each write.
   final ChangeFeed feed = ChangeFeed();
 
-  /// The store of [_tables].
+  /// The store of [_tables], initialized.
   ChronoStore(this._tables);
+
+  /// The calls [query] selects.
+  ///
+  /// Throws a `ChronoException` of code `invalidQuery` when an operation
+  /// runs a query that cannot run.
+  StoredCallSelection where(CallQuery query) => StoredCallSelection(tables: _tables, feed: feed, query: query);
+
+  /// The call [id].
+  StoredCallAtKey key(ServiceCallId id) => StoredCallAtKey(tables: _tables, id: id);
 
   /// Writes [calls], at most [writeChunk] per transaction.
   void insert(List<PendingCall> calls) {
@@ -66,89 +78,6 @@ final class ChronoStore {
       });
     }
     feed.changed();
-  }
-
-  /// The calls [query] selects, in its order and up to its limit.
-  List<ServiceCall> select(CallQuery query) {
-    final filtered = _tables.calls.where(callFilter(query));
-    final ordered = switch (query.order) {
-      CallOrder.latestFirst =>
-        filtered.order(column: (o) => o.startedAt, isDescending: true).order(column: (o) => o.id, isDescending: true),
-      CallOrder.oldestFirst => filtered.order(column: (o) => o.startedAt).order(column: (o) => o.id),
-      CallOrder.slowestFirst =>
-        filtered.order(column: (o) => o.duration, isDescending: true).order(column: (o) => o.id, isDescending: true),
-    };
-    final limit = query.limit;
-    return [for (final row in (limit == null ? ordered : ordered.limit(limit)).get()) _callOf(row)];
-  }
-
-  /// How many calls [query] selects, whatever its limit.
-  int count(CallQuery query) => _tables.calls.where(callFilter(query)).count();
-
-  /// The timings of each member over the calls [query] selects, whatever
-  /// its order and limit, the slowest p95 first.
-  List<MethodTiming> timings(CallQuery query) {
-    final rows = _tables.calls
-        .where(callFilter(query))
-        .select3(first: (o) => o.service, second: (o) => o.method, third: (o) => o.duration)
-        .get();
-    final failed = _tables.calls
-        .where((o) => callFilter(query)(o)..errorType.isNotNull())
-        .select2(first: (o) => o.service, second: (o) => o.method)
-        .get();
-    final durations = <String, Map<String, List<Duration>>>{};
-    for (final row in rows) {
-      ((durations[row.first] ??= {})[row.second] ??= []).add(row.third);
-    }
-    final failures = <String, Map<String, int>>{};
-    for (final row in failed) {
-      final methods = failures[row.first] ??= {};
-      methods[row.second] = (methods[row.second] ?? 0) + 1;
-    }
-    final timings = [
-      for (final MapEntry(key: service, value: methods) in durations.entries)
-        for (final MapEntry(key: method, value: values) in methods.entries)
-          _timingOf(service: service, method: method, durations: values, failures: failures[service]?[method] ?? 0),
-    ]..sort((a, b) => b.p95.compareTo(a.p95));
-    return timings;
-  }
-
-  /// Deletes the calls [query] selects, whatever its order and limit, and
-  /// answers how many it deleted.
-  int delete(CallQuery query) {
-    final deleted = _tables.calls.where(callFilter(query)).delete().orThrow();
-    if (deleted > 0) feed.changed();
-    return deleted;
-  }
-
-  /// The call [id], `null` when none is kept.
-  ServiceCall? byId(ServiceCallId id) {
-    final row = _tables.calls.where((o) => o.run.eq(id.run)..sequence.eq(id.sequence)).first();
-    return row == null ? null : _callOf(row);
-  }
-
-  /// The call [id] with every call it made, nested, `null` when it is not
-  /// kept.
-  CallTree? tree(ServiceCallId id) {
-    final top = _tables.calls.where((o) => o.run.eq(id.run)..sequence.eq(id.sequence)).first();
-    if (top == null) return null;
-    final rows = _tables.calls
-        .where(
-          (o) => o.run.eq(id.run)
-            ..root.eq(top.root)
-            ..sequence.gte(top.sequence),
-        )
-        .order(column: (o) => o.sequence)
-        .get();
-    final children = <int, List<CallRow>>{};
-    for (final row in rows) {
-      if (row.parent case final parent?) (children[parent] ??= []).add(row);
-    }
-    CallTree build(CallRow row) => CallTree(
-      call: _callOf(row),
-      children: [for (final child in children[row.sequence] ?? const <CallRow>[]) build(child)],
-    );
-    return build(top);
   }
 
   /// Deletes the calls that started before [before], then the oldest ones
@@ -175,10 +104,10 @@ final class ChronoStore {
     return deleted;
   }
 
-  /// Closes the table and ends the reads that follow it.
-  Future<void> close() async {
+  /// Releases the table and ends the reads that follow it.
+  Future<void> dispose() async {
     await feed.close();
-    _tables.close();
+    await _tables.dispose();
   }
 
   static CallRowDraft _draftOf(PendingCall call) => CallRowDraft(
@@ -195,41 +124,4 @@ final class ChronoStore {
     job: call.job,
     context: call.context,
   );
-
-  static ServiceCall _callOf(CallRow row) => ServiceCall(
-    id: ServiceCallId(run: row.run, sequence: row.sequence),
-    parent: switch (row.parent) {
-      final parent? => ServiceCallId(run: row.run, sequence: parent),
-      null => null,
-    },
-    service: row.service,
-    method: row.method,
-    startedAt: row.startedAt,
-    duration: row.duration,
-    errorType: row.errorType,
-    origin: row.origin,
-    job: row.job,
-    context: row.context,
-  );
-
-  static MethodTiming _timingOf({
-    required String service,
-    required String method,
-    required List<Duration> durations,
-    required int failures,
-  }) {
-    durations.sort();
-    Duration at(double share) => durations[((durations.length - 1) * share).round()];
-    return MethodTiming(
-      service: service,
-      method: method,
-      calls: durations.length,
-      failures: failures,
-      p50: at(0.5),
-      p95: at(0.95),
-      p99: at(0.99),
-      max: durations.last,
-      total: durations.fold(Duration.zero, (sum, duration) => sum + duration),
-    );
-  }
 }

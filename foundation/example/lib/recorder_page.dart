@@ -43,14 +43,15 @@ final class RecorderPage extends StatelessWidget {
     appBar: AppBar(title: const Text('Recorder')),
     body: StreamBuilder<List<ServiceCall>>(
       stream: CallSelection(const CallQuery(limit: 20)).stream,
-      builder: (context, snapshot) => ListView(
-        children: [
-          for (final call in snapshot.data ?? const <ServiceCall>[])
-            ListTile(
-              title: Text('${call.service}.${call.method}'),
-              subtitle: Text('${call.duration.inMicroseconds} µs'),
-            ),
-        ],
+      builder: (_, snapshot) => ListView(
+        children: (snapshot.data ?? const <ServiceCall>[])
+            .map(
+              (call) => ListTile(
+                title: Text('${call.service}.${call.method}'),
+                subtitle: Text('${call.duration.inMicroseconds} µs'),
+              ),
+            )
+            .toList(),
       ),
     ),
     floatingActionButton: const FloatingActionButton(
